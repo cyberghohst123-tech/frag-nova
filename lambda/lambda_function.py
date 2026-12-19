@@ -62,7 +62,7 @@ def ask_claude(question: str, history: list[dict]) -> str:
     try:
         response = client.beta.messages.create(
             model=CLAUDE_MODEL,
-            max_tokens=300,
+            max_tokens=150,
             system=SYSTEM_PROMPT,
             messages=messages,
             output_config={"effort": "low"},
@@ -128,9 +128,9 @@ class QuestionIntentHandler(AbstractRequestHandler):
         )
 
     def handle(self, handler_input):
-        question = (
-            handler_input.request_envelope.request.intent.slots.get("frage", None)
-        )
+        slots = handler_input.request_envelope.request.intent.slots or {}
+        question = slots.get("frage", None)
+        logger.info("FrageIntent slot value: %s", question.value if question else None)
         if not question or not question.value:
             return (
                 handler_input.response_builder.speak(
@@ -192,8 +192,40 @@ class FallbackIntentHandler(AbstractRequestHandler):
         )
 
     def handle(self, handler_input):
-        speech = "Das habe ich nicht verstanden. Versuch es nochmal."
-        return handler_input.response_builder.speak(speech).ask(speech).response
+        logger.info("FallbackIntent triggered")
+        speech = "Das habe ich leider nicht verstanden. Sag zum Beispiel: Nova, was ist künstliche Intelligenz?"
+        return handler_input.response_builder.speak(speech).ask("Was möchtest du wissen?").response
+
+
+class AnyIntentHandler(AbstractRequestHandler):
+    """Catch-all: routes any unhandled IntentRequest through Claude."""
+
+    def can_handle(self, handler_input):
+        return handler_input.request_envelope.request.object_type == "IntentRequest"
+
+    def handle(self, handler_input):
+        intent_name = handler_input.request_envelope.request.intent.name
+        logger.info("AnyIntentHandler caught intent: %s", intent_name)
+        slots = handler_input.request_envelope.request.intent.slots or {}
+        query = None
+        for slot in slots.values():
+            if slot and slot.value:
+                query = slot.value
+                break
+        if not query:
+            speech = "Frag mich einfach etwas, zum Beispiel: Wer bist du?"
+            return handler_input.response_builder.speak(speech).ask("Was möchtest du wissen?").response
+        history = get_history(handler_input)
+        answer = ask_claude(query, history)
+        history.append({"role": "user", "content": query})
+        history.append({"role": "assistant", "content": answer})
+        save_history(handler_input, history)
+        return (
+            handler_input.response_builder.speak(answer)
+            .ask("Hast du noch eine Frage?")
+            .set_card(SimpleCard("Frag Nova", answer))
+            .response
+        )
 
 
 class SessionEndedRequestHandler(AbstractRequestHandler):
@@ -223,6 +255,7 @@ sb.add_request_handler(QuestionIntentHandler())
 sb.add_request_handler(HelpIntentHandler())
 sb.add_request_handler(StopIntentHandler())
 sb.add_request_handler(FallbackIntentHandler())
+sb.add_request_handler(AnyIntentHandler())
 sb.add_request_handler(SessionEndedRequestHandler())
 sb.add_exception_handler(CatchAllExceptionHandler())
 
