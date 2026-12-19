@@ -12,8 +12,8 @@
             }
           ],
           "samples": [
-            "{frage}",
-            "frag claude {frage}",
+            "ich frage mich {frage}",
+            "hilf mir bei {frage}",
             "frage {frage}",
             "ich möchte wissen {frage}",
             "kannst du mir sagen {frage}",
