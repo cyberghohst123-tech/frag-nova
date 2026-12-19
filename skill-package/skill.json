@@ -3,14 +3,14 @@
     "publishingInformation": {
       "locales": {
         "de-DE": {
-          "summary": "Frag Nova – dein KI-Assistent auf Alexa, powered by Claude",
+          "summary": "Frag Nova – deine smarte KI-Assistentin auf Alexa von GK Digitalstudio",
           "examplePhrases": [
             "Alexa, öffne frag nova",
             "Alexa, frag nova was ist Quantenphysik",
             "Alexa, starte frag nova"
           ],
           "name": "Frag Nova",
-          "description": "Ein Alexa-Skill, der deine Fragen an Nova weiterleitet – powered by Claude von Anthropic."
+          "description": "Frag Nova alles, was du wissen willst. Nova ist die KI-Assistentin von GK Digitalstudio – schlau, schlagfertig und immer bereit zu helfen."
         }
       },
       "isAvailableWorldwide": false,
