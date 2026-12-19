@@ -59,7 +59,37 @@
             "was passiert wenn {frage}",
             "was bedeutet {frage}",
             "was kann ich {frage}",
-            "wie wäre es mit {frage}"
+            "wie wäre es mit {frage}",
+            "aber {frage}",
+            "dann {frage}",
+            "ok {frage}",
+            "genau {frage}",
+            "nochmal {frage}",
+            "noch eine frage {frage}",
+            "außerdem {frage}",
+            "jetzt {frage}",
+            "was denkst du über {frage}",
+            "deine meinung zu {frage}",
+            "rede über {frage}",
+            "sag was zu {frage}",
+            "ich wollte fragen {frage}",
+            "eine frage {frage}",
+            "kurze frage {frage}",
+            "wer war {frage}",
+            "wer hat {frage}",
+            "wo liegt {frage}",
+            "wo kommt {frage}",
+            "wo kann ich {frage}",
+            "wann war {frage}",
+            "wann wird {frage}",
+            "warum {frage}",
+            "wieso {frage}",
+            "weshalb {frage}",
+            "woher {frage}",
+            "wohin {frage}",
+            "welche {frage}",
+            "welcher {frage}",
+            "welches {frage}"
           ]
         },
         {
@@ -72,6 +102,14 @@
         },
         {
           "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.YesIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NoIntent",
           "samples": []
         },
         {

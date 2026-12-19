@@ -36,7 +36,13 @@ SYSTEM_PROMPT = (
     "Antworte immer auf Deutsch. Sei prägnant, maximal zwei bis drei kurze Sätze. "
     "Kein Markdown, keine Sonderzeichen, keine Emojis, keine Aufzählungen. "
     "Sprich natürlich, als würdest du mit einem Freund reden. "
-    "Wenn jemand fragt wer du bist, stell dich selbstbewusst vor, aber halt es kurz."
+    "Wenn jemand fragt wer du bist, stell dich selbstbewusst vor, aber halt es kurz. "
+    "\n"
+    "Wichtige Einschränkungen: "
+    "Du kannst KEINE Musik abspielen, KEINE Geräte steuern, KEINE Timer oder Wecker stellen, "
+    "KEINE Anrufe tätigen und KEINE Einkäufe machen. Das kann nur Alexa direkt. "
+    "Biete diese Dinge niemals an. Wenn jemand danach fragt, sag freundlich dass du das nicht kannst "
+    "und er Alexa direkt dafür nutzen soll."
 )
 
 
@@ -183,6 +189,36 @@ class StopIntentHandler(AbstractRequestHandler):
         return handler_input.response_builder.speak("Tschüss!").response
 
 
+class YesNoIntentHandler(AbstractRequestHandler):
+    """Routes 'ja'/'nein' through Claude with conversation context."""
+
+    def can_handle(self, handler_input):
+        return (
+            handler_input.request_envelope.request.object_type == "IntentRequest"
+            and handler_input.request_envelope.request.intent.name
+            in ("AMAZON.YesIntent", "AMAZON.NoIntent")
+        )
+
+    def handle(self, handler_input):
+        intent_name = handler_input.request_envelope.request.intent.name
+        word = "ja" if intent_name == "AMAZON.YesIntent" else "nein"
+        logger.info("YesNoIntent: %s", word)
+        history = get_history(handler_input)
+        if not history:
+            speech = "Was möchtest du wissen? Frag mich einfach etwas."
+            return handler_input.response_builder.speak(speech).ask("Was möchtest du wissen?").response
+        answer = ask_claude(word, history)
+        history.append({"role": "user", "content": word})
+        history.append({"role": "assistant", "content": answer})
+        save_history(handler_input, history)
+        return (
+            handler_input.response_builder.speak(answer)
+            .ask("Hast du noch eine Frage?")
+            .set_card(SimpleCard("Frag Nova", answer))
+            .response
+        )
+
+
 class FallbackIntentHandler(AbstractRequestHandler):
     def can_handle(self, handler_input):
         return (
@@ -254,6 +290,7 @@ sb.add_request_handler(LaunchRequestHandler())
 sb.add_request_handler(QuestionIntentHandler())
 sb.add_request_handler(HelpIntentHandler())
 sb.add_request_handler(StopIntentHandler())
+sb.add_request_handler(YesNoIntentHandler())
 sb.add_request_handler(FallbackIntentHandler())
 sb.add_request_handler(AnyIntentHandler())
 sb.add_request_handler(SessionEndedRequestHandler())
