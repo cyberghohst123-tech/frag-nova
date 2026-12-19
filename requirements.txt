@@ -1,6 +1,4 @@
 ask-sdk-core>=1.19.0
-ask-sdk-webservice-support>=1.4.0
-flask-ask-sdk>=1.0.0
 anthropic>=2.23.0
 flask>=3.0.0
 gunicorn>=21.2.0
