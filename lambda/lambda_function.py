@@ -1,6 +1,8 @@
 import os
 import json
 import logging
+import time
+import re
 
 import anthropic
 from ask_sdk_core.skill_builder import SkillBuilder
@@ -14,6 +16,8 @@ from ask_sdk_model.ui import SimpleCard
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
+
+ALEXA_TIMEOUT = 7
 
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5-5")
 MAX_HISTORY_TURNS = 10
@@ -37,13 +41,24 @@ SYSTEM_PROMPT = (
 
 
 def get_claude_client():
-    return anthropic.Anthropic()
+    return anthropic.Anthropic(timeout=ALEXA_TIMEOUT)
+
+
+def sanitize_ssml(text: str) -> str:
+    text = text.replace("&", "&amp;")
+    text = text.replace("<", "&lt;")
+    text = text.replace(">", "&gt;")
+    text = text.replace('"', "&quot;")
+    text = text.replace("'", "&apos;")
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", text)
+    return text
 
 
 def ask_claude(question: str, history: list[dict]) -> str:
     client = get_claude_client()
     messages = history + [{"role": "user", "content": question}]
 
+    start = time.time()
     try:
         response = client.beta.messages.create(
             model=CLAUDE_MODEL,
@@ -64,7 +79,10 @@ def ask_claude(question: str, history: list[dict]) -> str:
     except anthropic.APIConnectionError:
         return "Ich kann den Server gerade nicht erreichen."
     except anthropic.APITimeoutError:
-        return "Die Anfrage hat zu lange gedauert. Versuch es nochmal."
+        logger.warning("Claude API timeout after %.1fs", time.time() - start)
+        return "Ich brauche gerade etwas länger. Frag mich nochmal."
+    finally:
+        logger.info("Claude API call took %.2fs", time.time() - start)
 
     if response.stop_reason == "refusal":
         return "Diese Frage kann ich leider nicht beantworten."
@@ -73,7 +91,8 @@ def ask_claude(question: str, history: list[dict]) -> str:
         logger.warning("Unexpected stop_reason: %s", response.stop_reason)
 
     text_blocks = [b.text for b in response.content if b.type == "text"]
-    return " ".join(text_blocks) if text_blocks else "Ich habe leider keine Antwort."
+    answer = " ".join(text_blocks) if text_blocks else "Ich habe leider keine Antwort."
+    return sanitize_ssml(answer)
 
 
 def get_history(handler_input: HandlerInput) -> list[dict]:
