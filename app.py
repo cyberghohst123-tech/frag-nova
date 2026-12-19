@@ -2,6 +2,8 @@ import os
 import sys
 import json
 import logging
+import threading
+import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "lambda"))
 
@@ -16,6 +18,18 @@ app = Flask(__name__)
 skill = sb.create()
 serializer = DefaultSerializer()
 
+SELF_URL = os.environ.get("RENDER_EXTERNAL_URL", "https://frag-nova.onrender.com")
+PING_INTERVAL = 840  # 14 minutes
+
+
+def keep_alive():
+    while True:
+        threading.Event().wait(PING_INTERVAL)
+        try:
+            urllib.request.urlopen(SELF_URL, timeout=10)
+        except Exception:
+            pass
+
 
 @app.route("/", methods=["GET"])
 def health():
@@ -29,6 +43,8 @@ def alexa():
     response = skill.invoke(envelope, None)
     return jsonify(serializer.serialize(response))
 
+
+threading.Thread(target=keep_alive, daemon=True).start()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
