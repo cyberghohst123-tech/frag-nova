@@ -62,7 +62,7 @@ def ask_claude(question: str, history: list[dict]) -> str:
     try:
         response = client.beta.messages.create(
             model=CLAUDE_MODEL,
-            max_tokens=150,
+            max_tokens=200,
             system=SYSTEM_PROMPT,
             messages=messages,
             output_config={"effort": "low"},
