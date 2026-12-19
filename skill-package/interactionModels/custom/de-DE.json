@@ -1,0 +1,46 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "frag nova",
+      "intents": [
+        {
+          "name": "FrageIntent",
+          "slots": [
+            {
+              "name": "frage",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "{frage}",
+            "frag claude {frage}",
+            "frage {frage}",
+            "ich möchte wissen {frage}",
+            "kannst du mir sagen {frage}",
+            "was weißt du über {frage}",
+            "erzähl mir {frage}",
+            "erkläre mir {frage}",
+            "beantworte {frage}",
+            "sag mir {frage}"
+          ]
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        }
+      ]
+    }
+  }
+}

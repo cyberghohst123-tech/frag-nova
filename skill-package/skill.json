@@ -1,0 +1,43 @@
+{
+  "manifest": {
+    "publishingInformation": {
+      "locales": {
+        "de-DE": {
+          "summary": "Frag Nova – dein KI-Assistent auf Alexa, powered by Claude",
+          "examplePhrases": [
+            "Alexa, öffne frag nova",
+            "Alexa, frag nova was ist Quantenphysik",
+            "Alexa, starte frag nova"
+          ],
+          "name": "Frag Nova",
+          "description": "Ein Alexa-Skill, der deine Fragen an Nova weiterleitet – powered by Claude von Anthropic."
+        }
+      },
+      "isAvailableWorldwide": false,
+      "testingInstructions": "Entwickler-Skill, nicht zur Veröffentlichung gedacht.",
+      "category": "EDUCATION_AND_REFERENCE",
+      "distributionCountries": ["DE", "AT", "CH"]
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "sourceDir": "lambda"
+        }
+      }
+    },
+    "manifestVersion": "1.0",
+    "privacyAndCompliance": {
+      "locales": {
+        "de-DE": {
+          "privacyPolicyUrl": "",
+          "termsOfUseUrl": ""
+        }
+      },
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false
+    }
+  }
+}
