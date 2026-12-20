@@ -13,6 +13,14 @@ from ask_sdk_core.dispatch_components import (
 from ask_sdk_core.handler_input import HandlerInput
 from ask_sdk_model import Response
 from ask_sdk_model.ui import SimpleCard
+from ask_sdk_model.interfaces.audioplayer import (
+    PlayDirective,
+    PlayBehavior,
+    AudioItem,
+    Stream,
+    StopDirective,
+)
+from ask_sdk_model.interfaces import display
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
@@ -39,10 +47,16 @@ SYSTEM_PROMPT = (
     "Wenn jemand fragt wer du bist, stell dich selbstbewusst vor, aber halt es kurz. "
     "\n"
     "Wichtige Einschränkungen: "
-    "Du kannst KEINE Musik abspielen, KEINE Geräte steuern, KEINE Timer oder Wecker stellen, "
+    "Du kannst KEINE Geräte steuern, KEINE Timer oder Wecker stellen, "
     "KEINE Anrufe tätigen und KEINE Einkäufe machen. Das kann nur Alexa direkt. "
     "Biete diese Dinge niemals an. Wenn jemand danach fragt, sag freundlich dass du das nicht kannst "
-    "und er Alexa direkt dafür nutzen soll."
+    "und er Alexa direkt dafür nutzen soll. "
+    "\n"
+    "Musik und Radio: Du kannst Radio abspielen! "
+    "Verfügbare Sender: SWR3, 1LIVE, Bayern 3, NDR 2, Fritz, Antenne Bayern, bigFM, BR Klassik und ChillLofi. "
+    "Wenn jemand Musik oder Radio hören will, empfiehl einen passenden Sender. "
+    "Wenn jemand einen bestimmten Song will, sag dass du Radio spielen kannst und empfiehl einen Sender, "
+    "oder sag dass er für bestimmte Songs Alexa direkt fragen soll."
 )
 
 
@@ -101,6 +115,68 @@ def ask_claude(question: str, history: list[dict]) -> str:
     return sanitize_ssml(answer)
 
 
+MUSIC_KEYWORDS = ["alexa spiel", "alexa, spiel", "musik abspielen", "song abspielen", "sag einfach alexa"]
+
+RADIO_STATIONS = {
+    "swr3": {"name": "SWR3", "url": "https://liveradio.swr.de/sw282p3/swr3/play.mp3"},
+    "wdr": {"name": "1LIVE", "url": "https://wdr-1live-live.icecast.wdr.de/wdr/1live/live/mp3/128/stream.mp3"},
+    "bayern3": {"name": "Bayern 3", "url": "https://dispatcher.rndfnk.com/br/br3/live/mp3/low"},
+    "ndr2": {"name": "NDR 2", "url": "https://icecast.ndr.de/ndr/ndr2/niedersachsen/mp3/128/stream.mp3"},
+    "fritz": {"name": "Fritz", "url": "https://dispatcher.rndfnk.com/rbb/fritz/live/mp3/mid"},
+    "antenne": {"name": "Antenne Bayern", "url": "https://stream.antenne.de/antenne"},
+    "bigfm": {"name": "bigFM", "url": "https://streams.bigfm.de/bigfm-deutschland-128-mp3"},
+    "klassik": {"name": "BR Klassik", "url": "https://dispatcher.rndfnk.com/br/brklassik/live/mp3/low"},
+    "chill": {"name": "ChillLofi", "url": "https://stream.0nlineradio.com/chillout"},
+}
+
+
+def find_radio_station(query: str) -> dict | None:
+    q = query.lower().replace("-", "").replace(" ", "")
+    for key, station in RADIO_STATIONS.items():
+        if key in q or station["name"].lower().replace(" ", "") in q:
+            return station
+    for key, station in RADIO_STATIONS.items():
+        name_parts = station["name"].lower().split()
+        if any(part in q for part in name_parts if len(part) > 2):
+            return station
+    return None
+
+
+def play_radio(handler_input, station: dict):
+    directive = PlayDirective(
+        play_behavior=PlayBehavior.REPLACE_ALL,
+        audio_item=AudioItem(
+            stream=Stream(
+                token=station["url"],
+                url=station["url"],
+                offset_in_milliseconds=0,
+            ),
+        ),
+    )
+    return (
+        handler_input.response_builder
+        .speak(f"Ich spiele {station['name']} für dich.")
+        .add_directive(directive)
+        .set_should_end_session(True)
+        .response
+    )
+
+
+def is_music_handoff(answer: str) -> bool:
+    lower = answer.lower()
+    return any(kw in lower for kw in MUSIC_KEYWORDS)
+
+
+def build_response(handler_input, answer: str):
+    builder = handler_input.response_builder.speak(answer)
+    builder.set_card(SimpleCard("Frag Nova", answer))
+    if is_music_handoff(answer):
+        builder.set_should_end_session(True)
+    else:
+        builder.ask("Hast du noch eine Frage?")
+    return builder.response
+
+
 def get_history(handler_input: HandlerInput) -> list[dict]:
     attrs = handler_input.attributes_manager.session_attributes
     return attrs.get("history", [])
@@ -154,12 +230,7 @@ class QuestionIntentHandler(AbstractRequestHandler):
         history.append({"role": "assistant", "content": answer})
         save_history(handler_input, history)
 
-        return (
-            handler_input.response_builder.speak(answer)
-            .ask("Hast du noch eine Frage?")
-            .set_card(SimpleCard("Frag Nova", answer))
-            .response
-        )
+        return build_response(handler_input, answer)
 
 
 class HelpIntentHandler(AbstractRequestHandler):
@@ -211,12 +282,7 @@ class YesNoIntentHandler(AbstractRequestHandler):
         history.append({"role": "user", "content": word})
         history.append({"role": "assistant", "content": answer})
         save_history(handler_input, history)
-        return (
-            handler_input.response_builder.speak(answer)
-            .ask("Hast du noch eine Frage?")
-            .set_card(SimpleCard("Frag Nova", answer))
-            .response
-        )
+        return build_response(handler_input, answer)
 
 
 class FallbackIntentHandler(AbstractRequestHandler):
@@ -256,12 +322,71 @@ class AnyIntentHandler(AbstractRequestHandler):
         history.append({"role": "user", "content": query})
         history.append({"role": "assistant", "content": answer})
         save_history(handler_input, history)
+        return build_response(handler_input, answer)
+
+
+class PlayRadioIntentHandler(AbstractRequestHandler):
+    """Handles music/radio requests detected in the query text."""
+
+    MUSIC_TRIGGERS = ["radio", "musik", "music", "sender", "spiel mir", "spiele mir",
+                      "mach musik", "abspielen", "stream"]
+
+    def can_handle(self, handler_input):
+        if handler_input.request_envelope.request.object_type != "IntentRequest":
+            return False
+        slots = handler_input.request_envelope.request.intent.slots or {}
+        for slot in slots.values():
+            if slot and slot.value:
+                q = slot.value.lower()
+                if any(t in q for t in self.MUSIC_TRIGGERS):
+                    return True
+                if find_radio_station(q):
+                    return True
+        return False
+
+    def handle(self, handler_input):
+        slots = handler_input.request_envelope.request.intent.slots or {}
+        query = ""
+        for slot in slots.values():
+            if slot and slot.value:
+                query = slot.value
+                break
+        logger.info("PlayRadioIntent query: %s", query)
+        station = find_radio_station(query)
+        if not station:
+            station = RADIO_STATIONS["swr3"]
+        return play_radio(handler_input, station)
+
+
+class StopAudioHandler(AbstractRequestHandler):
+    def can_handle(self, handler_input):
         return (
-            handler_input.response_builder.speak(answer)
-            .ask("Hast du noch eine Frage?")
-            .set_card(SimpleCard("Frag Nova", answer))
+            handler_input.request_envelope.request.object_type == "IntentRequest"
+            and handler_input.request_envelope.request.intent.name == "AMAZON.PauseIntent"
+        )
+
+    def handle(self, handler_input):
+        return (
+            handler_input.response_builder
+            .add_directive(StopDirective())
+            .set_should_end_session(True)
             .response
         )
+
+
+class AudioPlayerEventHandler(AbstractRequestHandler):
+    def can_handle(self, handler_input):
+        return handler_input.request_envelope.request.object_type in (
+            "AudioPlayer.PlaybackStarted",
+            "AudioPlayer.PlaybackFinished",
+            "AudioPlayer.PlaybackStopped",
+            "AudioPlayer.PlaybackNearlyFinished",
+            "AudioPlayer.PlaybackFailed",
+        )
+
+    def handle(self, handler_input):
+        logger.info("AudioPlayer event: %s", handler_input.request_envelope.request.object_type)
+        return handler_input.response_builder.response
 
 
 class SessionEndedRequestHandler(AbstractRequestHandler):
@@ -287,12 +412,15 @@ class CatchAllExceptionHandler(AbstractExceptionHandler):
 
 sb = SkillBuilder()
 sb.add_request_handler(LaunchRequestHandler())
+sb.add_request_handler(PlayRadioIntentHandler())
 sb.add_request_handler(QuestionIntentHandler())
 sb.add_request_handler(HelpIntentHandler())
 sb.add_request_handler(StopIntentHandler())
+sb.add_request_handler(StopAudioHandler())
 sb.add_request_handler(YesNoIntentHandler())
 sb.add_request_handler(FallbackIntentHandler())
 sb.add_request_handler(AnyIntentHandler())
+sb.add_request_handler(AudioPlayerEventHandler())
 sb.add_request_handler(SessionEndedRequestHandler())
 sb.add_exception_handler(CatchAllExceptionHandler())
 
