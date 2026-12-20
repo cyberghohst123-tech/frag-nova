@@ -20,12 +20,12 @@ from ask_sdk_model.interfaces.audioplayer import (
     Stream,
     StopDirective,
 )
-from ask_sdk_model.interfaces import display
-
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 ALEXA_TIMEOUT = 7
+
+USER_MEMORY: dict[str, list[dict]] = {}
 
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5-5")
 MAX_HISTORY_TURNS = 10
@@ -177,14 +177,24 @@ def build_response(handler_input, answer: str):
     return builder.response
 
 
+def _get_user_id(handler_input: HandlerInput) -> str:
+    return handler_input.request_envelope.session.user.user_id
+
+
 def get_history(handler_input: HandlerInput) -> list[dict]:
     attrs = handler_input.attributes_manager.session_attributes
-    return attrs.get("history", [])
+    session_history = attrs.get("history")
+    if session_history:
+        return session_history
+    user_id = _get_user_id(handler_input)
+    return list(USER_MEMORY.get(user_id, []))
 
 
 def save_history(handler_input: HandlerInput, history: list[dict]):
     trimmed = history[-(MAX_HISTORY_TURNS * 2) :]
     handler_input.attributes_manager.session_attributes["history"] = trimmed
+    user_id = _get_user_id(handler_input)
+    USER_MEMORY[user_id] = trimmed
 
 
 class LaunchRequestHandler(AbstractRequestHandler):
@@ -192,8 +202,13 @@ class LaunchRequestHandler(AbstractRequestHandler):
         return handler_input.request_envelope.request.object_type == "LaunchRequest"
 
     def handle(self, handler_input):
-        speech = "Hallo! Ich bin Nova. Frag mich etwas!"
-        handler_input.attributes_manager.session_attributes["history"] = []
+        user_id = _get_user_id(handler_input)
+        prev = USER_MEMORY.get(user_id, [])
+        handler_input.attributes_manager.session_attributes["history"] = list(prev)
+        if prev:
+            speech = "Hey, da bin ich wieder! Was willst du wissen?"
+        else:
+            speech = "Hallo! Ich bin Nova. Frag mich etwas!"
         return (
             handler_input.response_builder.speak(speech)
             .ask("Was möchtest du wissen?")
