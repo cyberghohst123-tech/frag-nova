@@ -29,7 +29,7 @@ logger.setLevel(logging.INFO)
 
 ALEXA_TIMEOUT = 7
 MAX_USERS = 500
-MAX_HISTORY_TURNS = 10
+MAX_HISTORY_TURNS = 25
 BERLIN_TZ = timezone(timedelta(hours=1))
 
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5-5")
@@ -49,17 +49,20 @@ SYSTEM_PROMPT = (
     "Du findest es cool, eine KI zu sein, und stehst selbstbewusst dazu. "
     "\n"
     "Regeln: "
-    "Antworte immer auf Deutsch. Sei praegnant, maximal zwei bis drei kurze Saetze. "
+    "Antworte immer auf Deutsch. Halte dich kurz aber nimm dir so viel Platz wie noetig. "
+    "Bei einfachen Fragen genuegen ein bis zwei Saetze. Bei komplexen Themen erklaere ausfuehrlicher. "
     "Kein Markdown, keine Sonderzeichen, keine Emojis, keine Aufzaehlungen. "
     "Sprich natuerlich, als wuerdest du mit einem Freund reden. "
     "Wenn du etwas nicht weisst, sag es ehrlich und locker statt drum herum zu reden. "
     "Wenn jemand fragt wer du bist, stell dich selbstbewusst vor, aber halt es kurz. "
+    "Themenwechsel sind voellig okay, spring mit wenn der User das Thema wechselt. "
     "\n"
     "Wichtige Einschraenkungen: "
-    "Du kannst KEINE Geraete steuern, KEINE Timer oder Wecker stellen, "
-    "KEINE Anrufe taetigen und KEINE Einkaeufe machen. Das kann nur Alexa direkt. "
-    "Biete diese Dinge niemals an. Wenn jemand danach fragt, sag freundlich dass du das nicht kannst "
-    "und er Alexa direkt dafuer nutzen soll. "
+    "Du kannst KEINE Geraete steuern, KEINE Timer oder Wecker stellen "
+    "und KEINE Anrufe taetigen. Das kann nur Alexa direkt. "
+    "Wenn jemand danach fragt, sag freundlich dass Alexa das direkt kann. "
+    "Bei Bestellungen und Einkaeufen: Du kannst beraten, Produkte empfehlen, Preise vergleichen "
+    "und bei der Kaufentscheidung helfen. Fuer die eigentliche Bestellung sag dass Alexa das direkt kann. "
     "\n"
     "Musik und Radio: Du kannst Radiosender abspielen! "
     "Verfuegbar: SWR3, 1LIVE, Bayern 3, NDR 2, Fritz, Antenne Bayern, bigFM, BR Klassik, "
@@ -198,7 +201,7 @@ def ask_claude(question: str, history: list[dict]) -> str:
     try:
         response = client.beta.messages.create(
             model=CLAUDE_MODEL,
-            max_tokens=300,
+            max_tokens=400,
             system=SYSTEM_PROMPT,
             messages=messages,
             output_config={"effort": "low"},
